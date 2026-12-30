@@ -286,7 +286,8 @@ prova.test("both workflows pass actionlint, shellcheck's one word-splitting note
   local r = shell.run({ "docker", "run", "--rm", "--user", id, "-v", root .. ":/repo", "-w", "/repo",
     "rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9",
     "-format", "{{json .}}", BUILD, PROMOTE })
-  t:expect(r.stderr, "actionlint ran"):equals("")
+  -- stderr carries docker's pull progress on a fresh runner, so it is context, not a verdict. A
+  -- docker failure prints no JSON and exits non-zero, which the exit check below catches.
   local errors = json.decode(r.stdout ~= "" and r.stdout or "[]")
 
   -- The one finding the claim allows: SC2086 on the manifest step's `run:`, at the line that
@@ -297,7 +298,7 @@ prova.test("both workflows pass actionlint, shellcheck's one word-splitting note
     n = n + 1
     if line:find("name: Assemble the multi-arch manifest", 1, true) then run_line = n + 2 end
   end
-  local report = r.stdout
+  local report = r.stdout .. r.stderr
   t:expect(#errors, "one finding: " .. report):equals(1)
   for _, e in ipairs(errors) do
     t:expect(e.filepath, report):equals(BUILD)
